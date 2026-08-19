@@ -8,29 +8,7 @@ from typing import Optional
 from utils.color_utils import Colors
 
 
-def load_statistics(filepath: str = "ai_query_statistic.json") -> list[dict]:
-    """Загрузка существующей статистики из JSON-файла.
-
-    Args:
-        filepath: Путь к файлу статистики.
-
-    Returns:
-        Список записей статистики.
-    """
-    if not os.path.exists(filepath):
-        return []
-
-    with open(filepath, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    if isinstance(data, list):
-        return data
-
-    # Если файл содержит объект с ключом "statistics"
-    return data.get("statistics", [])
-
-
-def save_statistics(
+def save_single_statistics(
     prompt_id: int,
     prompt_name: str,
     user_question: str,
@@ -44,10 +22,10 @@ def save_statistics(
     completion_tokens: int,
     filepath: str = "ai_query_statistic.json",
 ) -> None:
-    """Сохранение записи статистики запроса.
+    """Сохранение статистики — файл ПЕРЕЗАПИСЫВАется при каждом цикле.
 
     Args:
-        prompt_id: ID выбранного промпта.
+        prompt_id: ID промпта.
         prompt_name: Имя промпта.
         user_question: Вопрос пользователя.
         answer: Ответ AI.
@@ -56,9 +34,9 @@ def save_statistics(
         temperature: Значение температуры.
         max_tokens: Максимальное количество токенов.
         total_tokens: Общее количество токенов.
-        prompt_tokens: Количество токенов в запросе.
-        completion_tokens: Количество токенов в ответе.
-        filepath: Путь к файлу статистики.
+        prompt_tokens: Промпт-токены.
+        completion_tokens: Ответ-токены.
+        filepath: Путь к файлу.
     """
     record = {
         "timestamp": datetime.now().isoformat(),
@@ -77,11 +55,51 @@ def save_statistics(
         },
     }
 
-    statistics = load_statistics(filepath)
-    statistics.append(record)
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(record, f, ensure_ascii=False, indent=2)
+
+
+def save_batch_statistics(
+    results: list[dict],
+    temperature: float,
+    max_tokens: int,
+    filepath: str = "ai_query_statistic.json",
+) -> None:
+    """Сохранение статистики обоих промптов — файл ПЕРЕЗАПИСЫВАется.
+
+    Args:
+        results: Список результатов прогона обоих промптов.
+        temperature: Значение температуры.
+        max_tokens: Максимальное количество токенов.
+        filepath: Путь к файлу.
+    """
+    batch = {
+        "timestamp": datetime.now().isoformat(),
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "prompts": [],
+    }
+
+    for result in results:
+        prompt_record = {
+            "prompt_id": result["prompt_id"],
+            "prompt_name": result["prompt_name"],
+            "user_question": result["user_question"],
+            "answer": result["answer"],
+            "model": result["model"],
+            "role": result["role"],
+            "temperature": result["temperature"],
+            "max_tokens": result["max_tokens"],
+            "tokens": {
+                "total": result["usage"]["total"],
+                "prompt": result["usage"]["prompt"],
+                "completion": result["usage"]["completion"],
+            },
+        }
+        batch["prompts"].append(prompt_record)
 
     with open(filepath, "w", encoding="utf-8") as f:
-        json.dump(statistics, f, ensure_ascii=False, indent=2)
+        json.dump(batch, f, ensure_ascii=False, indent=2)
 
 
 def display_statistics(result: dict, user_question: str) -> None:
@@ -102,38 +120,3 @@ def display_statistics(result: dict, user_question: str) -> None:
     print(f"    Промпт-токены: {result['usage']['prompt']}")
     print(f"    Ответ-токены: {result['usage']['completion']}")
     print(f"\n{Colors.OKGREEN}✓ Статистика сохранена в ai_query_statistic.json{Colors.ENDC}")
-
-
-def get_saved_answers(
-    prompt_id_1: int,
-    prompt_id_2: int,
-    filepath: str = "ai_query_statistic.json",
-) -> Optional[tuple[str, str]]:
-    """Получение двух сохранённых ответов для сравнения.
-
-    Ищет последние ответы для указанных ID промптов.
-
-    Args:
-        prompt_id_1: ID первого промпта.
-        prompt_id_2: ID второго промпта.
-        filepath: Путь к файлу статистики.
-
-    Returns:
-        Кортеж (ответ_1, ответ_2) или None, если ответы не найдены.
-    """
-    statistics = load_statistics(filepath)
-
-    answer_1 = None
-    answer_2 = None
-
-    # Поиск последнего ответа для каждого промпта
-    for record in reversed(statistics):
-        if record.get("prompt_id") == prompt_id_1 and answer_1 is None:
-            answer_1 = record.get("answer", "")
-        if record.get("prompt_id") == prompt_id_2 and answer_2 is None:
-            answer_2 = record.get("answer", "")
-
-    if answer_1 is None or answer_2 is None:
-        return None
-
-    return (answer_1, answer_2)

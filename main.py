@@ -1,8 +1,8 @@
-"""CLI-приложение для работы с AI-промптами.
+"""CLI-приложение для сравнения двух AI-промптов.
 
-Консольная версия инструмента для тестирования промптов.
-Позволяет интерактивно отправлять запросы к AI (GenAPI),
-сохранять историю и сравнивать результаты.
+При запуске запрашивает temperature и max_tokens 1 раз,
+затем автоматически прогоняет оба промпта (1 и 2) друг за другом,
+после чего запускает сравнение и сохраняет результаты в файлы.
 """
 
 import os
@@ -11,19 +11,8 @@ import sys
 from dotenv import load_dotenv
 
 from cli.api_client import send_ai_request
-from cli.menu import (
-    display_prompts_menu,
-    get_max_tokens,
-    get_prompt_choice,
-    get_temperature,
-    get_user_input,
-    load_prompts,
-)
-from cli.statistics import (
-    display_statistics,
-    get_saved_answers,
-    save_statistics,
-)
+from cli.menu import get_max_tokens, get_temperature, get_test_question, load_prompts
+from cli.statistics import display_statistics, save_batch_statistics
 from cli.comparator import compare_answers, display_comparison
 from utils.color_utils import Colors
 
@@ -63,116 +52,67 @@ def display_answer(result: dict) -> None:
     print(f"\n  {Colors.OKGREEN}{answer}{Colors.ENDC}")
 
 
-def run_prompt_flow(prompts: list[dict], selected_index: int) -> None:
-    """Запуск потока работы с выбранным промптом.
+def run_batch_flow(prompts: list[dict], temperature: float, max_tokens: int) -> None:
+    """Автоматический прогон обоих промптов и сравнение.
 
-    1. Запрашивает параметры (temperature, max_tokens).
-    2. Запрашивает вопрос у пользователя.
-    3. Отправляет запрос к AI.
-    4. Отображает ответ и статистику.
-    5. Сохраняет статистику.
+    1. Прогоняет промпт 1 с test_input
+    2. Прогоняет промпт 2 с test_input
+    3. Сравнивает ответы
+    4. Сохраняет результаты
 
     Args:
-        prompts: Список всех промптов.
-        selected_index: Индекс выбранного промпта (1-based).
+        prompts: Список промптов.
+        temperature: Значение температуры.
+        max_tokens: Максимальное количество токенов.
     """
-    prompt = prompts[selected_index - 1]
+    # Находим промпты 1 и 2
+    prompt_1 = next((p for p in prompts if p["id"] == 1), None)
+    prompt_2 = next((p for p in prompts if p["id"] == 2), None)
 
-    print(f"\n{Colors.BOLD}Вы выбрали промпт:{Colors.ENDC} {prompt['name']}")
+    if not prompt_1 or not prompt_2:
+        Colors.print_error("Не найдены промпты с ID 1 и 2 в prompts.json!")
+        sys.exit(1)
 
-    # Параметры
-    temperature = get_temperature()
-    max_tokens = get_max_tokens()
+    results = []
 
-    # Вопрос пользователя
-    user_question = get_user_input(prompt)
+    # Промпт 1
+    Colors.print_section(f"Промпт 1: {prompt_1['name']}")
+    question_1 = get_test_question(prompt_1)
+    print(f"  {Colors.BOLD}Вопрос:{Colors.ENDC} {question_1}")
 
-    # Отправка запроса
-    Colors.print_section("Отправка запроса к AI...")
-    print(f"  {Colors.BOLD}Промпт:{Colors.ENDC} {prompt['name']}")
-    print(f"  {Colors.BOLD}Temperature:{Colors.ENDC} {temperature}")
-    print(f"  {Colors.BOLD}Max tokens:{Colors.ENDC} {max_tokens}")
+    result_1 = send_ai_request(prompt_1, question_1, temperature, max_tokens)
+    result_1["user_question"] = question_1
+    results.append(result_1)
 
-    result = send_ai_request(prompt, user_question, temperature, max_tokens)
+    display_answer(result_1)
+    display_statistics(result_1, question_1)
 
-    # Вывод ответа
-    display_answer(result)
+    # Промпт 2
+    Colors.print_section(f"Промпт 2: {prompt_2['name']}")
+    question_2 = get_test_question(prompt_2)
+    print(f"  {Colors.BOLD}Вопрос:{Colors.ENDC} {question_2}")
 
-    # Статистика
-    display_statistics(result, user_question)
+    result_2 = send_ai_request(prompt_2, question_2, temperature, max_tokens)
+    result_2["user_question"] = question_2
+    results.append(result_2)
 
-    # Сохранение статистики
-    save_statistics(
-        prompt_id=result["prompt_id"],
-        prompt_name=result["prompt_name"],
-        user_question=user_question,
-        answer=result["answer"],
-        model=result["model"],
-        role=result["role"],
-        temperature=result["temperature"],
-        max_tokens=result["max_tokens"],
-        total_tokens=result["usage"]["total"],
-        prompt_tokens=result["usage"]["prompt"],
-        completion_tokens=result["usage"]["completion"],
-    )
+    display_answer(result_2)
+    display_statistics(result_2, question_2)
 
-
-def run_comparison_flow() -> None:
-    """Запуск потока сравнения двух ответов.
-
-    Ищет последние ответы для промптов 1 и 2 в статистике,
-    отправляет их на сравнение AI и выводит результат.
-    """
-    Colors.print_section("Сравнение ответов")
-
-    # Получаем сохранённые ответы
-    answers = get_saved_answers(1, 2)
-
-    if answers is None:
-        Colors.print_warning(
-            "Не найдены сохранённые ответы для сравнения.\n"
-            "Сначала выполните запросы для промптов 1 и 2."
-        )
-        return
-
-    answer_1, answer_2 = answers
-
-    # Получаем имена промптов из загруженных данных
-    try:
-        prompts = load_prompts()
-        prompt_1_name = next((p["name"] for p in prompts if p["id"] == 1), "Промпт 1")
-        prompt_2_name = next((p["name"] for p in prompts if p["id"] == 2), "Промпт 2")
-    except Exception:
-        prompt_1_name = "Промпт 1"
-        prompt_2_name = "Промпт 2"
-
-    print(f"  {Colors.BOLD}Ответ для:{Colors.ENDC} {prompt_1_name}")
-    print(f"  {Colors.BOLD}Ответ для:{Colors.ENDC} {prompt_2_name}")
+    # Сохраняем статистику (перезаписываем)
+    save_batch_statistics(results, temperature, max_tokens)
+    print(f"\n{Colors.OKGREEN}✓ Статистика обоих промптов сохранена в ai_query_statistic.json (перезаписано){Colors.ENDC}")
 
     # Сравнение
-    Colors.print_section("Анализ ответов AI...")
-    comparison = compare_answers(answer_1, answer_2)
-    display_comparison(comparison, prompt_1_name, prompt_2_name)
-
-
-def get_main_choice() -> str:
-    """Запрос выбора действия из главного меню.
-
-    Returns:
-        Выбранная команда: 'prompt', 'compare' или 'quit'.
-    """
-    while True:
-        choice = input(f"{Colors.BOLD}Выберите действие (1-выбрать промпт, 2-сравнить, 0-выход): {Colors.ENDC}")
-        choice = choice.strip().lower()
-
-        if choice in ("0", "q", "выход"):
-            return "quit"
-        elif choice in ("1", "выбрать", "prompt"):
-            return "prompt"
-        elif choice in ("2", "сравнить", "compare"):
-            return "compare"
-        else:
-            Colors.print_warning("Введите 1, 2 или 0.")
+    print(f"\n{Colors.BOLD}{'=' * 60}{Colors.ENDC}")
+    compare_answers(
+        answer_1=result_1["answer"],
+        answer_2=result_2["answer"],
+        prompt_1_name=prompt_1["name"],
+        prompt_2_name=prompt_2["name"],
+        temperature=temperature,
+        max_tokens=max_tokens,
+    )
 
 
 def main() -> None:
@@ -185,7 +125,7 @@ def main() -> None:
         load_dotenv()
 
     print(f"{Colors.BOLD}{Colors.OKGREEN}╔═══════════════════════════════════════════════╗{Colors.ENDC}")
-    print(f"{Colors.BOLD}{Colors.OKGREEN}║  CLI AI Prompt Agent — Тестирование промптов  ║{Colors.ENDC}")
+    print(f"{Colors.BOLD}{Colors.OKGREEN}║  CLI AI Prompt Agent — Сравнение промптов     ║{Colors.ENDC}")
     print(f"{Colors.BOLD}{Colors.OKGREEN}╚═══════════════════════════════════════════════╝{Colors.ENDC}")
 
     # Загрузка промптов
@@ -198,24 +138,18 @@ def main() -> None:
         Colors.print_error(f"Ошибка загрузки prompts.json: {e}")
         sys.exit(1)
 
-    while True:
-        action = get_main_choice()
+    # Запрашиваем параметры 1 раз
+    Colors.print_section("Параметры запроса")
+    temperature = get_temperature()
+    max_tokens = get_max_tokens()
 
-        if action == "quit":
-            print(f"\n{Colors.OKGREEN}До свидания!{Colors.ENDC}")
-            break
-        elif action == "compare":
-            run_comparison_flow()
-            input(f"\n{Colors.BOLD}Нажмите Enter для возврата в главное меню...{Colors.ENDC}")
-        elif action == "prompt":
-            display_prompts_menu(prompts)
-            choice = get_prompt_choice(prompts)
+    print(f"\n{Colors.OKGREEN}Temperature: {temperature}{Colors.ENDC}")
+    print(f"{Colors.OKGREEN}Max tokens: {max_tokens}{Colors.ENDC}")
 
-            if choice is None:
-                continue
+    # Запускаем прогон
+    run_batch_flow(prompts, temperature, max_tokens)
 
-            run_prompt_flow(prompts, choice)
-            input(f"\n{Colors.BOLD}Нажмите Enter для возврата в главное меню...{Colors.ENDC}")
+    print(f"\n{Colors.OKGREEN}Все файлы сохранены. Приложение завершено.{Colors.ENDC}")
 
 
 if __name__ == "__main__":

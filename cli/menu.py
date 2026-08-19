@@ -24,61 +24,6 @@ def load_prompts(filepath: str = "prompts.json") -> list[dict]:
     return data.get("prompts", [])
 
 
-def display_prompts_menu(prompts: list[dict]) -> None:
-    """Отображение меню со списком доступных промптов.
-
-    Args:
-        prompts: Список промптов для отображения.
-    """
-    Colors.print_header("Доступные промпты")
-
-    for i, prompt in enumerate(prompts, start=1):
-        print(f"\n{Colors.BOLD}{i}. {prompt['name']}{Colors.ENDC}")
-        print(f"  {Colors.OKBLUE}Роль:{Colors.ENDC} {prompt['role']}")
-        print(f"  {Colors.OKBLUE}Контекст:{Colors.ENDC} {prompt['context']}")
-        print(f"  {Colors.OKBLUE}Формат ответа:{Colors.ENDC} {prompt.get('format', 'Не указан')}")
-        print(f"  {Colors.OKBLUE}Тестовый вопрос:{Colors.ENDC} {prompt.get('test_input', 'Не указан')}")
-        if i < len(prompts):
-            print(f"{Colors.BOLD}{'-' * 50}{Colors.ENDC}")
-
-
-def display_main_menu() -> None:
-    """Отображение главного меню."""
-    print(f"\n{Colors.BOLD}{'=' * 50}{Colors.ENDC}")
-    print(f"{Colors.BOLD}  Главное меню{Colors.ENDC}")
-    print(f"{Colors.BOLD}{'=' * 50}{Colors.ENDC}")
-    print(f"{Colors.OKGREEN}1.{Colors.ENDC} Выбрать промпт")
-    print(f"{Colors.OKGREEN}2.{Colors.ENDC} Сравнить ответы")
-    print(f"{Colors.WARNING}0.{Colors.ENDC} Выход")
-    print(f"{Colors.BOLD}{'=' * 50}{Colors.ENDC}\n")
-
-
-def get_prompt_choice(prompts: list[dict]) -> Optional[int]:
-    """Запрос выбора промпта у пользователя.
-
-    Args:
-        prompts: Список доступных промптов.
-
-    Returns:
-        Номер выбранного промпта (1-based) или None при отмене.
-    """
-    while True:
-        try:
-            choice = input(f"{Colors.BOLD}Выберите промпт (1-{len(prompts)}, 0 для выхода): {Colors.ENDC}")
-            choice = choice.strip().lower()
-
-            if choice in ("0", "q", "выход"):
-                return None
-
-            num = int(choice)
-            if 1 <= num <= len(prompts):
-                return num
-
-            Colors.print_warning(f"Введите число от 1 до {len(prompts)} или 0 для выхода.")
-        except ValueError:
-            Colors.print_warning("Введите корректное число.")
-
-
 def get_temperature() -> float:
     """Запрос значения temperature у пользователя.
 
@@ -119,34 +64,13 @@ def get_max_tokens() -> int:
             Colors.print_warning("Введите корректное целое число.")
 
 
-def get_user_input(prompt: dict) -> str:
-    """Запрос вопроса у пользователя.
-
-    Показывает тестовый вопрос и предлагает использовать его.
+def get_test_question(prompt: dict) -> str:
+    """Возвращает тестовый вопрос из промпта (без запроса у пользователя).
 
     Args:
-        prompt: Данные выбранного промпта.
+        prompt: Данные промпта.
 
     Returns:
-        Вопрос для отправки в AI.
+        Тестовый вопрос.
     """
-    test_input = prompt.get("test_input", "Введите ваш вопрос:")
-
-    Colors.print_section("Вопрос")
-    print(f"{Colors.BOLD}Доступен текстовый вопрос:{Colors.ENDC}")
-    print(f"  {Colors.OKBLUE}{test_input}{Colors.ENDC}")
-
-    while True:
-        use_test = input(f"\n{Colors.BOLD}Использовать тестовый вопрос? (y/n, по умолчанию y): {Colors.ENDC}")
-        use_test = use_test.strip().lower()
-
-        if use_test in ("y", "yes", "да", ""):
-            Colors.print_success("Используем тестовый вопрос.")
-            return test_input
-        elif use_test in ("n", "no", "нет"):
-            user_question = input(f"{Colors.BOLD}Введите ваш вопрос: {Colors.ENDC}")
-            if user_question.strip():
-                return user_question.strip()
-            Colors.print_warning("Вопрос не может быть пустым.")
-        else:
-            Colors.print_warning("Введите y или n.")
+    return prompt.get("test_input", "")

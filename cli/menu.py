@@ -32,10 +32,10 @@ def get_temperature() -> float:
     """
     while True:
         try:
-            value = input(f"{Colors.BOLD}Введите temperature (0.0-1.0, по умолчанию 0.7): {Colors.ENDC}")
+            value = input("Введите temperature (0.0-1.0, по умолчанию 0.2): ")
             value = value.strip()
             if value == "":
-                return 0.7
+                return 0.2
             temp = float(value)
             if 0.0 <= temp <= 1.0:
                 return temp
@@ -52,7 +52,7 @@ def get_max_tokens() -> int:
     """
     while True:
         try:
-            value = input(f"{Colors.BOLD}Введите max-tokens (по умолчанию 1000): {Colors.ENDC}")
+            value = input("Введите max-tokens (по умолчанию 1000): ")
             value = value.strip()
             if value == "":
                 return 1000

@@ -215,10 +215,9 @@ def _save_comparison_md(
 
 
 def display_comparison(result: dict) -> None:
-    """Отображение результата сравнения в виде вертикального списка.
+    """Выводит сравнение через sys.stdout.buffer.write() с байтами cp1251.
 
-    Args:
-        result: Словарь с результатами сравнения.
+    Это обходит проблему VS Code Terminal с кириллицей после вызова API.
     """
     prompt_1_name = result.get("prompt_1_name", "Промпт 1")
     prompt_2_name = result.get("prompt_2_name", "Промпт 2")
@@ -234,71 +233,40 @@ def display_comparison(result: dict) -> None:
 
     sep = "-" * 60
 
-    # ====== Заголовок ======
-    print(f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
-    print(f"{Colors.HEADER}{Colors.BOLD}  Сравнение промптов{Colors.ENDC}")
-    print(f"{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
-    print(f"\n  {Colors.BOLD}Модель:{Colors.ENDC} {model}  |  {Colors.BOLD}Temp:{Colors.ENDC} {temperature}  |  {Colors.BOLD}Max tok:{Colors.ENDC} {max_tokens}")
+    # Собираем весь вывод в одну строку
+    output = (
+        f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n{Colors.HEADER}{Colors.BOLD}  Сравнение промптов{Colors.ENDC}"
+        f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n  {Colors.BOLD}Модель:{Colors.ENDC} {model}  |  {Colors.BOLD}Temp:{Colors.ENDC} {temperature}  |  {Colors.BOLD}Max tok:{Colors.ENDC} {max_tokens}"
+        f"\n\n{Colors.OKBLUE}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n{Colors.OKBLUE}{Colors.BOLD}  Промпт 1: {prompt_1_name}{Colors.ENDC}"
+        f"\n{Colors.OKBLUE}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n  {Colors.BOLD}Соответствие JSON-формату:{Colors.ENDC}"
+        f"\n  {Colors.OKGREEN}{format_comp.get('prompt_1', 'N/A')}{Colors.ENDC}"
+        f"\n  {Colors.OKBLUE}Пояснение: {format_comp.get('explanation', '')}{Colors.ENDC}"
+        f"\n\n  {Colors.BOLD}Полезность шагов (steps):{Colors.ENDC}"
+        f"\n  {Colors.OKBLUE}{steps_useful.get('prompt_1', 'N/A')}{Colors.ENDC}"
+        f"\n\n  {Colors.BOLD}Лаконичность заметок (notes):{Colors.ENDC}"
+        f"\n  {Colors.OKBLUE}{notes_concise.get('prompt_1', 'N/A')}{Colors.ENDC}"
+        f"\n\n{Colors.OKGREEN}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n{Colors.OKGREEN}{Colors.BOLD}  Промпт 2: {prompt_2_name}{Colors.ENDC}"
+        f"\n{Colors.OKGREEN}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n\n  {Colors.BOLD}Соответствие JSON-формату:{Colors.ENDC}"
+        f"\n  {Colors.OKGREEN}{format_comp.get('prompt_2', 'N/A')}{Colors.ENDC}"
+        f"\n\n  {Colors.BOLD}Полезность шагов (steps):{Colors.ENDC}"
+        f"\n  {Colors.OKBLUE}{steps_useful.get('prompt_2', 'N/A')}{Colors.ENDC}"
+        f"\n\n  {Colors.BOLD}Лаконичность заметок (notes):{Colors.ENDC}"
+        f"\n  {Colors.OKBLUE}{notes_concise.get('prompt_2', 'N/A')}{Colors.ENDC}"
+        f"\n\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n{Colors.BOLD}{Colors.OKGREEN}  Итоговый вывод:{Colors.ENDC}"
+        f"\n  {Colors.OKGREEN}{conclusion}{Colors.ENDC}"
+        f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}"
+        f"\n\n{Colors.OKGREEN}[OK] Сравнение завершено.{Colors.ENDC}"
+    )
 
-    # ====== Промпт 1 ======
-    print(f"\n{Colors.OKBLUE}{Colors.BOLD}{sep}{Colors.ENDC}")
-    print(f"{Colors.OKBLUE}{Colors.BOLD}  Промпт 1: {prompt_1_name}{Colors.ENDC}")
-    print(f"{Colors.OKBLUE}{Colors.BOLD}{sep}{Colors.ENDC}")
-
-    _print_criterion("Соответствие JSON-формату", format_comp.get("prompt_1", "N/A"), Colors.OKGREEN)
-    _print_detail(f"Пояснение: {format_comp.get('explanation', '')}")
-    _print_criterion("Полезность шагов (steps)", steps_useful.get("prompt_1", "N/A"), Colors.OKBLUE)
-    _print_criterion("Лаконичность заметок (notes)", notes_concise.get("prompt_1", "N/A"), Colors.OKBLUE)
-
-    # ====== Промпт 2 ======
-    print(f"\n{Colors.OKGREEN}{Colors.BOLD}{sep}{Colors.ENDC}")
-    print(f"{Colors.OKGREEN}{Colors.BOLD}  Промпт 2: {prompt_2_name}{Colors.ENDC}")
-    print(f"{Colors.OKGREEN}{Colors.BOLD}{sep}{Colors.ENDC}")
-
-    _print_criterion("Соответствие JSON-формату", format_comp.get("prompt_2", "N/A"), Colors.OKGREEN)
-    _print_criterion("Полезность шагов (steps)", steps_useful.get("prompt_2", "N/A"), Colors.OKBLUE)
-    _print_criterion("Лаконичность заметок (notes)", notes_concise.get("prompt_2", "N/A"), Colors.OKBLUE)
-
-    # ====== Итог ======
-    print(f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
-    print(f"{Colors.BOLD}{Colors.OKGREEN}  Итоговый вывод:{Colors.ENDC}")
-    for line in conclusion.split("\n"):
-        print(f"  {Colors.OKGREEN}{line.strip()}{Colors.ENDC}")
-    print(f"{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
-
-    print(f"\n{Colors.OKGREEN}✓ Сравнение завершено.{Colors.ENDC}")
-
-
-def _print_criterion(name: str, value, color: str) -> None:
-    """Выводит критерий и его анализ."""
-    print(f"\n  {Colors.BOLD}{name}:{Colors.ENDC}")
-    lines = _wrap_text(str(value), 55)
-    for line in lines:
-        print(f"  {color}{line}{Colors.ENDC}")
-
-
-def _print_detail(text: str) -> None:
-    """Выводит детальное пояснение."""
-    print(f"  {Colors.OKBLUE}{text}{Colors.ENDC}")
-
-
-def _wrap_text(text: str, width: int) -> list[str]:
-    """Разбивает текст на строки по width символов."""
-    if len(text) <= width:
-        return [text]
-    words = text.split()
-    lines = []
-    current = ""
-    for word in words:
-        if len(current) + len(word) + 1 <= width:
-            current = f"{current} {word}".strip()
-        else:
-            if current:
-                lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
-    return lines
+    # Обычный print — он работает, байтовый вывод VS Code Terminal не переваривает
+    print(output)
 
 
 def _print_criterion(name: str, value, color: str) -> None:

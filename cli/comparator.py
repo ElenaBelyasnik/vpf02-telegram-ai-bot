@@ -121,6 +121,9 @@ def compare_answers(
     _save_comparison_md(comparison_result, prompt_1_name, prompt_2_name, md_filepath)
     print(f"{Colors.OKGREEN}✓ Сравнение сохранено в {md_filepath} (перезаписано){Colors.ENDC}")
 
+    # Выводим в консоль
+    display_comparison(comparison_result)
+
     return comparison_result
 
 
@@ -212,7 +215,7 @@ def _save_comparison_md(
 
 
 def display_comparison(result: dict) -> None:
-    """Отображение результата сравнения в консоли.
+    """Отображение результата сравнения в виде вертикального списка.
 
     Args:
         result: Словарь с результатами сравнения.
@@ -220,32 +223,112 @@ def display_comparison(result: dict) -> None:
     prompt_1_name = result.get("prompt_1_name", "Промпт 1")
     prompt_2_name = result.get("prompt_2_name", "Промпт 2")
     comparison = result.get("comparison", {})
-
-    Colors.print_header(f"Сравнение: {prompt_1_name} vs {prompt_2_name}")
+    model = result.get("model", "N/A")
+    temperature = result.get("temperature", "N/A")
+    max_tokens = result.get("max_tokens", "N/A")
 
     format_comp = comparison.get("format_compliance", {})
     steps_useful = comparison.get("steps_usefulness", {})
     notes_concise = comparison.get("notes_conciseness", {})
-
-    print(f"\n{Colors.BOLD}Таблица сравнения:{Colors.ENDC}")
-    print(f"\n  {Colors.BOLD}{'Критерий':<35} | {prompt_1_name:<20} | {prompt_2_name:<20}")
-    print(f"  {'─' * 35}─┼─{'─' * 20}─┼─{'─' * 20}")
-
-    print(f"\n  {Colors.BOLD}Соответствие JSON-формату:{Colors.ENDC}")
-    print(f"    {prompt_1_name}: {Colors.BOLD}{format_comp.get('prompt_1', 'N/A')}{Colors.ENDC}")
-    print(f"    {prompt_2_name}: {Colors.BOLD}{format_comp.get('prompt_2', 'N/A')}{Colors.ENDC}")
-    print(f"    Пояснение: {Colors.OKBLUE}{format_comp.get('explanation', 'N/A')}{Colors.ENDC}")
-
-    print(f"\n  {Colors.BOLD}Полезность шагов (steps):{Colors.ENDC}")
-    print(f"    {prompt_1_name}: {steps_useful.get('prompt_1', 'N/A')}")
-    print(f"    {prompt_2_name}: {steps_useful.get('prompt_2', 'N/A')}")
-
-    print(f"\n  {Colors.BOLD}Лаконичность заметок (notes):{Colors.ENDC}")
-    print(f"    {prompt_1_name}: {notes_concise.get('prompt_1', 'N/A')}")
-    print(f"    {prompt_2_name}: {notes_concise.get('prompt_2', 'N/A')}")
-
     conclusion = result.get("conclusion", "Нет вывода")
-    print(f"\n{Colors.BOLD}{Colors.OKGREEN}Итоговый вывод:{Colors.ENDC}")
-    print(f"  {Colors.OKGREEN}{conclusion}{Colors.ENDC}")
+
+    sep = "-" * 60
+
+    # ====== Заголовок ======
+    print(f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
+    print(f"{Colors.HEADER}{Colors.BOLD}  Сравнение промптов{Colors.ENDC}")
+    print(f"{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
+    print(f"\n  {Colors.BOLD}Модель:{Colors.ENDC} {model}  |  {Colors.BOLD}Temp:{Colors.ENDC} {temperature}  |  {Colors.BOLD}Max tok:{Colors.ENDC} {max_tokens}")
+
+    # ====== Промпт 1 ======
+    print(f"\n{Colors.OKBLUE}{Colors.BOLD}{sep}{Colors.ENDC}")
+    print(f"{Colors.OKBLUE}{Colors.BOLD}  Промпт 1: {prompt_1_name}{Colors.ENDC}")
+    print(f"{Colors.OKBLUE}{Colors.BOLD}{sep}{Colors.ENDC}")
+
+    _print_criterion("Соответствие JSON-формату", format_comp.get("prompt_1", "N/A"), Colors.OKGREEN)
+    _print_detail(f"Пояснение: {format_comp.get('explanation', '')}")
+    _print_criterion("Полезность шагов (steps)", steps_useful.get("prompt_1", "N/A"), Colors.OKBLUE)
+    _print_criterion("Лаконичность заметок (notes)", notes_concise.get("prompt_1", "N/A"), Colors.OKBLUE)
+
+    # ====== Промпт 2 ======
+    print(f"\n{Colors.OKGREEN}{Colors.BOLD}{sep}{Colors.ENDC}")
+    print(f"{Colors.OKGREEN}{Colors.BOLD}  Промпт 2: {prompt_2_name}{Colors.ENDC}")
+    print(f"{Colors.OKGREEN}{Colors.BOLD}{sep}{Colors.ENDC}")
+
+    _print_criterion("Соответствие JSON-формату", format_comp.get("prompt_2", "N/A"), Colors.OKGREEN)
+    _print_criterion("Полезность шагов (steps)", steps_useful.get("prompt_2", "N/A"), Colors.OKBLUE)
+    _print_criterion("Лаконичность заметок (notes)", notes_concise.get("prompt_2", "N/A"), Colors.OKBLUE)
+
+    # ====== Итог ======
+    print(f"\n{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
+    print(f"{Colors.BOLD}{Colors.OKGREEN}  Итоговый вывод:{Colors.ENDC}")
+    for line in conclusion.split("\n"):
+        print(f"  {Colors.OKGREEN}{line.strip()}{Colors.ENDC}")
+    print(f"{Colors.HEADER}{Colors.BOLD}{sep}{Colors.ENDC}")
 
     print(f"\n{Colors.OKGREEN}✓ Сравнение завершено.{Colors.ENDC}")
+
+
+def _print_criterion(name: str, value, color: str) -> None:
+    """Выводит критерий и его анализ."""
+    print(f"\n  {Colors.BOLD}{name}:{Colors.ENDC}")
+    lines = _wrap_text(str(value), 55)
+    for line in lines:
+        print(f"  {color}{line}{Colors.ENDC}")
+
+
+def _print_detail(text: str) -> None:
+    """Выводит детальное пояснение."""
+    print(f"  {Colors.OKBLUE}{text}{Colors.ENDC}")
+
+
+def _wrap_text(text: str, width: int) -> list[str]:
+    """Разбивает текст на строки по width символов."""
+    if len(text) <= width:
+        return [text]
+    words = text.split()
+    lines = []
+    current = ""
+    for word in words:
+        if len(current) + len(word) + 1 <= width:
+            current = f"{current} {word}".strip()
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
+
+
+def _print_criterion(name: str, value, color: str) -> None:
+    """Выводит критерий и его анализ."""
+    print(f"\n  {Colors.BOLD}{name}:{Colors.ENDC}")
+    # Разбиваем длинный текст на строки по 55 символов
+    lines = _wrap_text(str(value), 55)
+    for line in lines:
+        print(f"  {color}{line}{Colors.ENDC}")
+
+
+def _print_detail(text: str) -> None:
+    """Выводит детальное пояснение."""
+    print(f"  {Colors.OKBLUE}{text}{Colors.ENDC}")
+
+
+def _wrap_text(text: str, width: int) -> list[str]:
+    """Разбивает текст на строки по width символов."""
+    if len(text) <= width:
+        return [text]
+    words = text.split()
+    lines = []
+    current = ""
+    for word in words:
+        if len(current) + len(word) + 1 <= width:
+            current = f"{current} {word}".strip()
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines

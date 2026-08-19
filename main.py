@@ -8,12 +8,16 @@
 import os
 import sys
 
+# Принудительно устанавливаем UTF-8 для вывода в консоль Windows (PowerShell)
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8")
+
 from dotenv import load_dotenv
 
 from cli.api_client import send_ai_request
 from cli.menu import get_max_tokens, get_temperature, get_test_question, load_prompts
 from cli.statistics import display_statistics, save_batch_statistics
-from cli.comparator import compare_answers, display_comparison
+from cli.comparator import compare_answers
 from utils.color_utils import Colors
 
 
